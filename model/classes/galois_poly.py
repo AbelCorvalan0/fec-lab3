@@ -423,3 +423,21 @@ class GaloisPoly:
             _description_
         """
         return GaloisPoly(self._gf, self._coeff[::-1])
+
+    def get_modulo_xm(self, m):
+        """
+        Get the result of: poly % x^m (truncated poly with degree m-1)
+        Ex: p == degree 5 poly: p.get_truncated(2), gives p upto degree 1
+
+        Args:
+            m: power of x
+
+        Returns:
+            _description_
+        """
+        if self._degree >= m:
+            ans = self._coeff[::-1][0:m]
+        else:
+            ans = self._coeff[::-1]
+        return GaloisPoly(self._gf, ans[::-1])
+    

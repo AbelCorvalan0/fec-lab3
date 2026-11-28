@@ -33,15 +33,15 @@ class ReedSolomonDecoder:
             disc    = self._gf.add(disc, term)[ID_POWER]
         return disc
 
-    def _get_locator_poly(self, syn):
+    def _get_locator_poly(self, syn, erasures):
         Lx  = []
         dmu = []
 
         # step0 initialization: locator == 1, rho == -1
         Lx.append(self.do_unpack(-1, 0))
         rho = -1
-        for mu in range(0, 2*self._code_t):
-            disc = self._get_discrepancy(mu, syn, Lx[-1])
+        for mu in range(0, 2*self._code_t - erasures):
+            disc = self._get_discrepancy(mu + erasures, syn, Lx[-1])
 
             # if dicrepancy zero (maybe S0 == 0), locator nor parameters change
             if disc == GFE0:
@@ -65,10 +65,39 @@ class ReedSolomonDecoder:
             dmu.append(disc)
             Lx.append(poly)
             # print(dmu, rho)
-            # print(poly)
+    
+
+            print(mu)
+            print(poly)
             # print()
 
         return Lx[-1]
+
+    def coeff(self, p, i):
+        """Cofficient (alpha power) of x^i, GFE0 if isn't exists"""
+        # p @ i, return the coeff of x^i
+        return GFE0 if (p._zero_poly or i > p._degree) else p @ i 
+
+    def _berlekamp_massey_eras(self, gf, syn, Gx, n_eras):
+        """ BM initialized with erasured locator. return (Psi, L)"""
+        x   = GaloisPoly(gf, [GFE1, GFE0])
+        Lx  = Gx
+        Bx  = Gx
+        L   = n_eras
+        for r in range(n_eras, len(syn)):
+            # discrepancia
+            delta = GFE0
+            for i in range(min(Lx._degree, r) + 1):
+                delta = gf.add(delta, gf.mul(self.coeff(Lx, i), syn[r - i])[ID_POWER])[ID_POWER]
+
+            Bx = Bx * x
+            if delta != GFE0:
+                Tx = Lx + (Bx * delta)
+                if 2*L <= r + n_eras:
+                    Bx = Lx * gf.inv(delta)[ID_POWER]
+                    L  = r + 1 + n_eras - L
+                Lx = Tx
+        return Lx, L
 
     def _chien_search(self, poly):
         err_pos = []
@@ -82,46 +111,39 @@ class ReedSolomonDecoder:
         root    = [self._gf.inv(ek)[ID_POWER] for ek in err_pos]
         return root
 
-    def _get_erasure_locator(self, eras_idx):
+    def _get_erasure_locator(self, eras_pos):
         """Gamma(x) = prod (1 + Y_l x)"""
         Gx = GaloisPoly(self._gf, [GFE1])
-        # Y_l*x + 1  
-        eras_roots = self._build_inv_array(eras_idx)
-        Gx.poly_from_roots(eras_roots)
+        # Y_l*x + 1
+        # we need the inverse of each position as roots
+        eras_roots = self._get_inv_array(eras_pos)
+        Gx = Gx.poly_from_roots(eras_roots)
         return Gx
 
-    def _build_inv_array(self, eras_idx):
-        return [self._gf.inv(p)[ID_POWER] for p in eras_idx] 
+    def _get_inv_array(self, elements):
+        return [self._gf.inv(e)[ID_POWER] for e in elements]
 
-    # add in array the roots locator & pos erasured
     def _get_error_mask(self, syn, Lx, loc_root, eras_pos):
-        # get evaluator poly, and locator derivative
+        # get modified syndromes poly
         Sx  = GaloisPoly(self._gf, syn[::-1])
-      
         if (eras_pos == []): 
-            Gx = self.do_unpack(-1, 0)
-            Tx = Sx
-            print(Gx * Sx)
+            Gx  = self.do_unpack(-1, 0)
+            Tx  = Sx
         else:
             Gx  = self._get_erasure_locator(eras_pos)
-            print(Gx * Sx)
-            if (Tx._coeff < self.do_unpack(-1, 2*self._code_t)):    
-                print(":D1")
-                Tx = (Gx * Sx)
-                print(Gx * Sx)
-                print(":D2")
-            else:
-                print(Gx * Sx)
-                print(":D3")
-                Tx = (Gx * Sx) % self.do_unpack(-1, 2*self._code_t)
-                print(Gx * Sx)
-                print(":D4")
+            Tx  = Gx * Sx
+            Tx  = Tx.get_modulo_xm(2*self._code_t)
 
-        #Tx  = (Gx * Sx) % GaloisPoly(self._gf, [GFE1] + [GFE0]*len(syn)) #self.do_unpack(-1, 2*self._code_t) 
-        Zx  = (Tx * Lx) % GaloisPoly(self._gf, [GFE1] + [GFE0]*len(syn)) #self.do_unpack(-1, 2*self._code_t)
-        Fx  =  Lx * Gx
+        # get modified evaluator poly, and modified locator derivative
+        Zx  = Tx * Lx
+        # Zx  = Zx.get_modulo_xm(2*2 + 2)
+        Zx  = Zx.get_modulo_xm(2*self._code_t)
+        # Fx, _  = self._berlekamp_massey_eras(self._gf, syn, Gx, Gx._degree)
+        Fx  = Lx * Gx
         Fxp = Fx.formal_derivative()
-        # print(Sx, Zx, Lx, Lxp)
+
+
+        print(Lx, Gx, Tx, Zx*self._gf.inv(Zx@Zx._degree)[ID_POWER], Fx*self._gf.inv(Fx@Fx._degree)[ID_POWER], Fxp)
 
         ek = []
         for rk in loc_root + eras_pos:
@@ -139,13 +161,22 @@ class ReedSolomonDecoder:
     
     def decode(self, r, eras_pos):
         syn = self._get_syndromes(r)
-        Lx  = self._get_locator_poly(syn)
+
+        Sx  = GaloisPoly(self._gf, syn[::-1])
+        Gx  = self._get_erasure_locator(eras_pos)
+        Tx  = Gx * Sx
+        Tx  = Tx.get_modulo_xm(2*self._code_t)
+        print(Sx, Tx)
+        Lx  = self._get_locator_poly(Tx._coeff[::-1], Gx._degree)
+
+        print()
+        print(Sx, Gx * self._gf.inv(Gx @ 0)[ID_POWER], Tx * self._gf.inv(Tx @ 5)[ID_POWER], Lx)
+        print()
+
         # get roots of reciprocal, error position
         Lx          = Lx.get_reciprocal()
         loc_root    = self._chien_search(Lx)
         # to forney we dont use reciprocal locator, evaluator changes with reciprocal locator hence formula must be adjusted
         ek          = self._get_error_mask(syn, Lx.get_reciprocal(), [self._gf.inv(rk)[ID_POWER] for rk in loc_root], eras_pos)
         r = self._error_correction(r, ek, loc_root)
-        print(syn)
-        print(loc_root)
         return r
