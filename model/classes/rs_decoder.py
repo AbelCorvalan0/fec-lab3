@@ -166,7 +166,7 @@ class ReedSolomonDecoder:
         Gx  = self._get_erasure_locator(eras_pos)
         Tx  = Gx * Sx
         Tx  = Tx.get_modulo_xm(2*self._code_t)
-        print(Sx, Tx)
+        print(Sx, Tx * 2, Gx * self._gf.inv(Gx @ 0)[ID_POWER])
         Lx  = self._get_locator_poly(Tx._coeff[::-1], Gx._degree)
 
         print()
