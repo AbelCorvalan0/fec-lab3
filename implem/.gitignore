@@ -1,0 +1,9 @@
+*.cache
+*.hw
+*.ip_user_files
+*.sim
+xsim.*
+*.jou
+*.log
+*.runs
+*.gen
