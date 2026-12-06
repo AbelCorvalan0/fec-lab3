@@ -440,4 +440,21 @@ class GaloisPoly:
         else:
             ans = self._coeff[::-1]
         return GaloisPoly(self._gf, ans[::-1])
+
+    def get_div_xm(self, m):
+        """
+        Get the quotient of: poly // x^m (discards the m lowest-degree terms
+        and shifts powers down: a_m becomes the constant term, a_{m+1} the x term, ...)
+
+        Args:
+            m: power of x
+
+        Returns:
+            GaloisPoly: shifted poly
+        """
+        if self._zero_poly or self._degree < m:
+            return GaloisPoly(self._gf, [GFE0])
+        if m == 0:
+            return GaloisPoly(self._gf, self._coeff[:])
+        return GaloisPoly(self._gf, self._coeff[:-m])
     

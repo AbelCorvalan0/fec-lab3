@@ -41,7 +41,8 @@ class ReedSolomonDecoder:
         Lx.append(self.do_unpack(-1, 0))
         rho = -1
         for mu in range(0, 2*self._code_t - erasures):
-            disc = self._get_discrepancy(mu + erasures, syn, Lx[-1])
+            # syn comes already shifted by #erasures, so no offset is needed here
+            disc = self._get_discrepancy(mu, syn, Lx[-1])
 
             # if dicrepancy zero (maybe S0 == 0), locator nor parameters change
             if disc == GFE0:
@@ -118,6 +119,8 @@ class ReedSolomonDecoder:
         # we need the inverse of each position as roots
         eras_roots = self._get_inv_array(eras_pos)
         Gx = Gx.poly_from_roots(eras_roots)
+        # poly_from_roots gives a monic poly prod(x + 1/Y_l); normalize so Gamma(0) == 1
+        Gx = Gx * self._gf.inv(Gx @ 0)[ID_POWER]
         return Gx
 
     def _get_inv_array(self, elements):
@@ -134,16 +137,39 @@ class ReedSolomonDecoder:
             Tx  = Gx * Sx
             Tx  = Tx.get_modulo_xm(2*self._code_t)
 
+        # Sx: S(x) Polyn síndrome
+        # Gx: Γ(x) Erasure locator
+
         # get modified evaluator poly, and modified locator derivative
+        #print("Zx: ")
+        # Modified Polyn: Z0(x) = T(x)*sigma(x)
         Zx  = Tx * Lx
         # Zx  = Zx.get_modulo_xm(2*2 + 2)
+        #print("Zx module: ")
         Zx  = Zx.get_modulo_xm(2*self._code_t)
         # Fx, _  = self._berlekamp_massey_eras(self._gf, syn, Gx, Gx._degree)
+        #print("Fx: ")
+        
+        # Locator (Psi) Ψ(x) = sigma(x)·Γ(x) 
         Fx  = Lx * Gx
+        #print("Fxp: ")
+        # Psi(X) -> Psi'(X)
         Fxp = Fx.formal_derivative()
 
-
-        print(Lx, Gx, Tx, Zx*self._gf.inv(Zx@Zx._degree)[ID_POWER], Fx*self._gf.inv(Fx@Fx._degree)[ID_POWER], Fxp)
+        print("Localizador de errores")
+        print(Lx)
+        print("Localizador de borrados:")
+        print(Gx)
+        print("T(x):")
+        print(Tx)
+        print("Z0(x): Polinomio evaluador") 
+        #print(Zx*self._gf.inv(Zx@Zx._degree)[ID_POWER])
+        print(Zx)
+        print("Psi vector: Localizador combinado")
+        #print(Fx*self._gf.inv(Fx@Fx._degree)[ID_POWER])
+        print(Fx)
+        print("Psi deriv")
+        print(Fxp)
 
         ek = []
         for rk in loc_root + eras_pos:
@@ -166,17 +192,30 @@ class ReedSolomonDecoder:
         Gx  = self._get_erasure_locator(eras_pos)
         Tx  = Gx * Sx
         Tx  = Tx.get_modulo_xm(2*self._code_t)
-        print(Sx, Tx * 2, Gx * self._gf.inv(Gx @ 0)[ID_POWER])
-        Lx  = self._get_locator_poly(Tx._coeff[::-1], Gx._degree)
+        # discard the first rho (= #erasures) terms and shift powers: T_rho -> x^0, T_rho+1 -> x^1, ...
+        n_eras      = Gx._degree
+        Tx_shift    = Tx.get_div_xm(n_eras)
+        # coeff list in ascending order, zero-padded to 2t - rho (leading zeros are trimmed by GaloisPoly)
+        syn_shift   = [] if Tx_shift._zero_poly else Tx_shift._coeff[::-1]
+        syn_shift   = syn_shift + [GFE0] * (2*self._code_t - n_eras - len(syn_shift))
+        print("Síndrome, T(x) shift, Borrados")
+        print(Sx, Tx_shift, Gx * self._gf.inv(Gx @ 0)[ID_POWER])
+        Lx  = self._get_locator_poly(syn_shift, n_eras)
 
-        print()
-        print(Sx, Gx * self._gf.inv(Gx @ 0)[ID_POWER], Tx * self._gf.inv(Tx @ 5)[ID_POWER], Lx)
+        print("Polinomio Localizador")
+        # Output BM
+        print(Lx)
+        #print(Sx, Gx * self._gf.inv(Gx @ 0)[ID_POWER], Tx * self._gf.inv(Tx @ 5)[ID_POWER], Lx)
         print()
 
         # get roots of reciprocal, error position
+        print(":D")
         Lx          = Lx.get_reciprocal()
+        print(":D 1")
         loc_root    = self._chien_search(Lx)
         # to forney we dont use reciprocal locator, evaluator changes with reciprocal locator hence formula must be adjusted
+        print(":D 2")
         ek          = self._get_error_mask(syn, Lx.get_reciprocal(), [self._gf.inv(rk)[ID_POWER] for rk in loc_root], eras_pos)
+        print(":D 3")
         r = self._error_correction(r, ek, loc_root)
         return r
