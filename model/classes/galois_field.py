@@ -226,6 +226,20 @@ class GaloisField:
 
         return self(i)
 
+    def negate(self, n):
+        """
+        Get the power of a element corresponding to the bitwise not of a given one
+
+        Args:
+            n: Power of given element
+
+        Returns:
+            int: Power of result element
+        """
+        ans = self._elements[n] ^ (2**self._field_m - 1)
+        ans = self._get_power(ans)
+        return ans
+
     def do_pack(self, bits):
         """
         Get a integer value from a bit-vector

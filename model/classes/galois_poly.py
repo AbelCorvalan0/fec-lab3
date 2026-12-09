@@ -69,7 +69,7 @@ class GaloisPoly:
         return info
 
     def __repr__(self):
-        return str(self._coeff)
+        return str(self)
 
     def __add__(self, other):
         """
@@ -90,28 +90,22 @@ class GaloisPoly:
 
     def __mul__(self, other):
         """
-        Get the multiplication/scale f by g as f * g (if g is constant scale is made)
+        Get the multiplication/scale f by g as f * g (if g is constant, do scale)
 
         Returns:
             GaloisPoly: Result of multiplication/scale
         """
-        if isinstance(other, int):
-            # manage zero poly
-            if self._zero_poly:
-                ans = self
-            else:
-                ans = self._scale_poly(self._coeff, other)
-                ans = GaloisPoly(self._gf, ans)
+        # manage zero poly
+        if self._zero_poly:
+            ans = [GFE0]
+        elif isinstance(other, int):
+            ans = self._scale_poly(self._coeff, other)
         else:
-            # manage zero poly
-            if self._zero_poly:
-                ans = self
-            elif other._zero_poly:
-                ans = other
+            if other._zero_poly:
+                ans = [GFE0]
             else:
                 ans = self._mul_poly(self._coeff, other._coeff)
-                ans = GaloisPoly(self._gf, ans)
-        return ans
+        return GaloisPoly(self._gf, ans)
 
     def __truediv__(self, other):
         """
@@ -124,20 +118,19 @@ class GaloisPoly:
             tuple: (quotient, remainder)
         """
         # manage zero poly
-        if other._zero_poly:
-            raise ZeroDivisionError("ArithmeticError: Divisor Must Not Be Zero Poly")
-        elif self._zero_poly:
-            q       = self
-            r       = self
+        if self._zero_poly:
+            q   = [GFE0]
+            r   = [GFE0]
         else:
-            q, r    = self._div_poly(self._coeff, other._coeff)
-            q       = GaloisPoly(self._gf, q)
-            r       = GaloisPoly(self._gf, r)
-        return q, r
+            if other._zero_poly:
+                raise ZeroDivisionError("ArithmeticError: Divisor Must Not Be Zero Poly")
+            else:
+                q, r    = self._div_poly(self._coeff, other._coeff)
+        return GaloisPoly(self._gf, q), GaloisPoly(self._gf, r)
 
     def __floordiv__(self, other):
         """
-        Get the quotient of the f over g division as f // g
+        Get the quotient of the f over g division as f // g (if g is constant, do scale by 1/g)
 
         Raises:
             ZeroDivisionError: Divisor is the zero-poly
@@ -146,14 +139,16 @@ class GaloisPoly:
             GaloisPoly: Quotient of division
         """
         # manage zero poly
-        if other._zero_poly:
-            raise ZeroDivisionError("ArithmeticError: Divisor Must Not Be Zero Poly")
-        elif self._zero_poly:
-            q       = self
+        if self._zero_poly:
+            q   = [GFE0]
+        elif isinstance(other, int):
+            q   = self._scale_poly(self._coeff, self._gf.inv(other)[ID_POWER])
         else:
-            q, _    = self._div_poly(self._coeff, other._coeff)
-            q       = GaloisPoly(self._gf, q)
-        return q
+            if other._zero_poly:
+                raise ZeroDivisionError("ArithmeticError: Divisor Must Not Be Zero Poly")
+            else:
+                q, _    = self._div_poly(self._coeff, other._coeff)
+        return GaloisPoly(self._gf, q)
 
     def __mod__(self, other):
         """
@@ -166,14 +161,13 @@ class GaloisPoly:
             GaloisPoly: Remainder of division
         """
         # manage zero poly
-        if other._zero_poly:
+        if self._zero_poly:
+            r   = [GFE0]
+        elif other._zero_poly:
             raise ZeroDivisionError("ArithmeticError: Divisor Must Not Be Zero Poly")
-        elif self._zero_poly:
-            r       = self
         else:
             _, r    = self._div_poly(self._coeff, other._coeff)
-            r       = GaloisPoly(self._gf, r)
-        return r
+        return GaloisPoly(self._gf, r)
 
     def __matmul__(self, other):
         """
@@ -440,4 +434,21 @@ class GaloisPoly:
         else:
             ans = self._coeff[::-1]
         return GaloisPoly(self._gf, ans[::-1])
+
+    def get_div_xm(self, m):
+        """
+        Get the quotient of: poly // x^m (discards the m lowest-degree terms
+        and shifts powers down: a_m becomes the constant term, a_{m+1} the x term, ...)
+
+        Args:
+            m: power of x
+
+        Returns:
+            GaloisPoly: shifted poly
+        """
+        if self._zero_poly or self._degree < m:
+            return GaloisPoly(self._gf, [GFE0])
+        if m == 0:
+            return GaloisPoly(self._gf, self._coeff[:])
+        return GaloisPoly(self._gf, self._coeff[:-m])
     
