@@ -451,4 +451,7 @@ class GaloisPoly:
         if m == 0:
             return GaloisPoly(self._gf, self._coeff[:])
         return GaloisPoly(self._gf, self._coeff[:-m])
+
+    def normalize_polyn(self, gf, polyn):
+        return polyn * gf.inv(polyn @ 0)[ID_POWER]
     
