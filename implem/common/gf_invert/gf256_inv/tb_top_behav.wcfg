@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="tb_top_behav.wdb" id="1">
+         <top_modules>
+            <top_module name="dpic_pkg" />
+            <top_module name="glbl" />
+            <top_module name="std" />
+            <top_module name="tb_pkg" />
+            <top_module name="tb_top" />
+            <top_module name="uvm_pkg" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+      <ZoomStartTime time="0.000000 us"></ZoomStartTime>
+      <ZoomEndTime time="11.030001 us"></ZoomEndTime>
+      <Cursor1Time time="1.850000 us"></Cursor1Time>
+   </zoom_setting>
+   <column_width_setting>
+      <NameColumnWidth column_width="307"></NameColumnWidth>
+      <ValueColumnWidth column_width="101"></ValueColumnWidth>
+   </column_width_setting>
+   <WVObjectSize size="5" />
+   <wave_markers>
+      <marker label="" time="450000" />
+      <marker label="" time="770000" />
+   </wave_markers>
+   <wvobject type="logic" fp_name="/tb_top/vif/i_clock">
+      <obj_property name="ElementShortName">i_clock</obj_property>
+      <obj_property name="ObjectShortName">i_clock</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/tb_top/vif/i_a">
+      <obj_property name="ElementShortName">i_a[7:0]</obj_property>
+      <obj_property name="ObjectShortName">i_a[7:0]</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/tb_top/vif/i_a">
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="ElementShortName">i_a[7:0]</obj_property>
+      <obj_property name="ObjectShortName">i_a[7:0]</obj_property>
+      <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      <obj_property name="label">i_a[7:0]_dec</obj_property>
+   </wvobject>
+   <wvobject fp_name="divider5" type="divider">
+   </wvobject>
+   <wvobject type="array" fp_name="/tb_top/vif/o_inv">
+      <obj_property name="ElementShortName">o_inv[7:0]</obj_property>
+      <obj_property name="ObjectShortName">o_inv[7:0]</obj_property>
+   </wvobject>
+</wave_config>
