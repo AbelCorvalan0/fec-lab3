@@ -5,7 +5,7 @@
 
 // Global pointers to keep the Python object alive during simulation
 PyObject *pInstance = NULL;
-PyObject *pMethod = NULL;
+PyObject *pMethod   = NULL;
 
 void set_pythonpath() {
     // Get <path>/<filename> string with ending '\0'
@@ -19,49 +19,47 @@ void set_pythonpath() {
     }
 
     setenv("PYTHONPATH", dir_path, 1);
-    // setenv("PYTHONPATH", "/home/clifferto/Documents/carrerpath/projects/fec_work/arch/bch_15_5/encoder/model", 1);
     char *env_val = getenv("PYTHONPATH");
     if (env_val != NULL) {
-        printf("Variable PYTHONPATH: %s\n", env_val);
+        printf("Initialized PYTHONPATH: %s\n", env_val);
     }
     free(dir_path);
 }
 
 // Called during scoreboard build_phase to initialize Python
-void model_create() {
-    // Set PYTHONPATH with THIS file location
+void _create() {
+    // Set PYTHONPATH to THIS file location (__FILE__)
     set_pythonpath();
     // It will automatically read your terminal's PYTHONPATH variable here.
     Py_Initialize();
     // PyRun_SimpleString("import sys; sys.path.append('/home/clifferto/Documents/carrerpath/projects/fec_work/arch/bch_15_5/encoder/model'); print(sys.path)");
     
     // Import the module and get the class
-    PyObject *pName = PyUnicode_FromString("classes.bch_encoder");
-    PyObject *pModule = PyImport_Import(pName);
+    PyObject *pName     = PyUnicode_FromString("classes.dpic_classes");
+    PyObject *pModule   = PyImport_Import(pName);
     if (pModule != NULL) {
-        PyObject *pClass = PyObject_GetAttrString(pModule, "BchEncoder");
+        PyObject *pClass = PyObject_GetAttrString(pModule, "GaloisFieldDpic");
         if (pClass && PyCallable_Check(pClass)) {
             // Instantiate the class, and cache the get_output method pointer
-            pInstance = PyObject_CallObject(pClass, NULL);
-            pMethod = PyObject_GetAttrString(pInstance, "get_output");
+            pInstance   = PyObject_CallObject(pClass, NULL);
+            pMethod     = PyObject_GetAttrString(pInstance, "get_output");
         }
         Py_DECREF(pModule);
     }
 }
 
 // The function exported to SystemVerilog
-int model_get_output(int word) {
+int _get_output(int element) {
     int result = 0;
     if (pMethod && PyCallable_Check(pMethod)) {
-        // Pack arguments into a Python tuple
-        PyObject *pArgs = PyTuple_Pack(1, PyLong_FromLong(word));
-        // Call: model.get_output(word)
-        PyObject *pValue = PyObject_CallObject(pMethod, pArgs);
+        // Pack arguments into a Python tuple and call method
+        PyObject *pArgs     = PyTuple_Pack(1, PyLong_FromLong(element));
+        PyObject *pValue    = PyObject_CallObject(pMethod, pArgs);
         
         if (pValue != NULL) {
             result = (int)PyLong_AsLong(pValue);
             
-            printf("From C: model_get_output(%05b) = %015b\n", word, result);
+            printf("From C: _get_output(%02x) = %02x\n", element, result);
             
             Py_DECREF(pValue);
         }
@@ -71,7 +69,7 @@ int model_get_output(int word) {
 }
 
 // Clean up memory at the end of simulation
-void model_cleanup() {
+void _cleanup() {
     if(pMethod) Py_DECREF(pMethod);
     if(pInstance) Py_DECREF(pInstance);
     Py_Finalize();
@@ -97,8 +95,3 @@ void model_cleanup() {
 //      sudo dnf install python3-devel
 //      Config vivado:
 //          tools > settings > Simulation > Compilation > xsim.compile.xsc.more_options: --gcc_compile_options "-I/usr/include/python3.14"
-// 
-// Config PYTHONPATH in vivado tcl console
-//
-//      launch vivado > open project > tcl console
-//      souce <path set_pythonpath.tcl>
