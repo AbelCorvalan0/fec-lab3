@@ -94,7 +94,7 @@ class ReedSolomonDecoder:
     def _get_neg_array(self, elements):
         return [self._gf.negate(e) for e in elements]
 
-    def _get_error_mask(self, Zx, Fx, fx_root):
+    def _get_error_mask(self, Zx, Fx, fx_root, qr_standar):
         Fxp = Fx.formal_derivative()
 
         print("Psi deriv:")
@@ -102,8 +102,14 @@ class ReedSolomonDecoder:
 
         ek = []
         for rk in fx_root:
+            if (qr_standar):
+                # rk = X_k -> X_k^(lo)
+                exp = -self._code_lo 
+            else:
+                # rk = X_k^(-1) -> X_k^(lo-1)
+                exp =  self._code_lo -1
             # position^(1-lo) is equal to root^(lo-1), because position == root^(-1)
-            num = self._gf.mul(Zx(rk), self._gf.pow(rk, self._code_lo-1)[ID_POWER])[ID_POWER]
+            num = self._gf.mul(Zx(rk), self._gf.pow(rk, exp)[ID_POWER])[ID_POWER]
             den = Fxp(rk)
             ek.append((self._gf.div(num, den)[ID_POWER]))
             # ek.append((self._gf.div(num, den)[ID_POWER], self._gf.inv(rk)[ID_POWER]))
@@ -150,8 +156,9 @@ class ReedSolomonDecoder:
         if qr_standar:
             Lx  = Lx.get_reciprocal()
             Gx  = Gx.get_reciprocal()
-            Sx  = Sx.get_reciprocal()
-
+            #Sx  = Sx.get_reciprocal()
+            Sx = GaloisPoly(self._gf, syn)
+            
         loc_root    = self._chien_search(Lx)
         eras_root   = self._chien_search(Gx)
 
@@ -161,7 +168,6 @@ class ReedSolomonDecoder:
         # if using reciprocal take the upper terms of the evaluator, else the lower terms
         if qr_standar:
             Zx  = Zx.get_div_xm(2*self._code_t)
-            Zx  = Zx * self.do_unpack(-1, 1)
         else:
             Zx  = Zx.get_modulo_xm(2*self._code_t)
 
@@ -183,7 +189,7 @@ class ReedSolomonDecoder:
         # ! CONCEPT: forney will work normaly wenever we evaluate at roots of the original denominator poly (either locator or combined locator)
         fx_root = loc_root + eras_root
         assert(all(fx == GFE0 for fx in [Fx(x) for x in fx_root]))
-        ek      = self._get_error_mask(Zx, Fx, fx_root)
+        ek      = self._get_error_mask(Zx, Fx, fx_root, qr_standar)
 
         # if using reciprocals roots are the positions already, also error mask must be bitwise negated
         if qr_standar:
