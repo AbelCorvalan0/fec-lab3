@@ -64,8 +64,8 @@ class ReedSolomonDecoder:
 
             dmu.append(disc)
             Lx.append(poly)
-            print(mu)
-            print(poly)
+            print("mu= ", mu, "poly= ", poly)
+            #print(poly)
 
         return Lx[-1]
 
@@ -97,8 +97,8 @@ class ReedSolomonDecoder:
     def _get_error_mask(self, Zx, Fx, fx_root, qr_standar):
         Fxp = Fx.formal_derivative()
 
-        print("Psi deriv:")
-        print(Fxp, fx_root)
+        print("Psi deriv: ", Fxp, fx_root)
+        #print(Fxp, fx_root)
 
         ek = []
         for rk in fx_root:
@@ -119,7 +119,7 @@ class ReedSolomonDecoder:
         ex  = GaloisPoly(self._gf, [GFE0])
         for ek, k in zip(error_mask, error_pos):
             ex  = ex + (self.do_unpack(-1, k) * ek)
-        print(ex)
+        print("Corrected= ", ex)
         return r + ex
     
     def decode(self, r, eras_pos, qr_standar=True):
@@ -172,18 +172,18 @@ class ReedSolomonDecoder:
             Zx  = Zx.get_modulo_xm(2*self._code_t)
 
         print()
-        print("Localizador de errores:")
-        print(Lx, loc_root)
-        print("Localizador de borrados:")
-        print(Gx, eras_root)
-        print("Sindrome:")
-        print(Sx)
-        print("Sindrome modificado:")
-        print(Tx)
-        print("Evaluador modificado:") 
-        print(Zx)
-        print("Localizador modificado (Psi):")
-        print(Fx)
+        print("Localizador de errores: ", Lx, loc_root)
+        #print(Lx, loc_root)
+        print("Localizador de borrados: ", Gx, eras_root)
+        #print(Gx, eras_root)
+        print("Sindrome: ", Sx)
+        #print(Sx)
+        print("Sindrome modificado: ", Tx)
+        #print(Tx)
+        print("Evaluador modificado: ", Zx) 
+        #print(Zx)
+        print("Localizador modificado (Psi): ", Fx)
+        #print(Fx)
         print()
 
         # ! CONCEPT: forney will work normaly wenever we evaluate at roots of the original denominator poly (either locator or combined locator)
