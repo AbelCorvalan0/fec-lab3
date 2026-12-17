@@ -22,10 +22,19 @@ class ReedSolomonEncoder:
     def _shift_poly(self, n_shift):
         return GaloisPoly(self._gf, [GFE1] + [GFE0]*n_shift)
 
+    def _shift_msg(self, msg_poly, x_shift):
+        return (msg_poly * x_shift)
+
+    def _rest_parity(self, shifted_msg):
+        return (shifted_msg % self._gen_poly)
+
+    def _build_codeword(self, shifted_msg, parity):
+        return (shifted_msg + parity)
+    
     def coding(self, msg_poly):
         #x_n = GaloisPoly(self._gf, [GFE1] + [GFE0]*16)
         x_shift = self._shift_poly(self._len_gx)
-        shifted_msg = (msg_poly * x_shift)
-        parity = shifted_msg % self._gen_poly
-        codeword = shifted_msg + parity
+        shifted_msg = self._shift_msg(msg_poly, x_shift)
+        parity = self._rest_parity(shifted_msg)
+        codeword = self._build_codeword(shifted_msg, parity)
         return codeword, shifted_msg, parity
