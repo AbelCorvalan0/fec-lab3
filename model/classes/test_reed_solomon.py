@@ -14,10 +14,11 @@ class TestReedSolomon:
 
     def _system_testing(self, message, n_errors, seed= 0, eras_pos= [], qr_standar= False):
         # Encoder
-        codeword, _, _ = self._encoder.coding(message)
+        codeword, _, _ = self._encoder.encode(message)
         #print(codeword._coeff)
         received_word_with_errors = self._get_codeword_with_errors(codeword, n_errors, seed= seed)
-        decoded_word = self._decode_received_word(
+        # decoder returns: r, u, ex, corrected, uncorrectable
+        decoded_word, _, _, _, _ = self._decode_received_word(
             received_word_with_errors, 
             eras_pos                 ,
             qr_standar

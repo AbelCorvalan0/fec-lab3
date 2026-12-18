@@ -31,7 +31,7 @@ class ReedSolomonEncoder:
     def _build_codeword(self, shifted_msg, parity):
         return (shifted_msg + parity)
     
-    def coding(self, msg_poly):
+    def encode(self, msg_poly):
         #x_n = GaloisPoly(self._gf, [GFE1] + [GFE0]*16)
         x_shift = self._shift_poly(self._len_gx)
         shifted_msg = self._shift_msg(msg_poly, x_shift)
