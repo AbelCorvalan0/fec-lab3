@@ -64,57 +64,57 @@ class ReedSolomonDecoder:
 
             dmu.append(disc)
             Lx.append(poly)
-            print(mu)
-            print(poly)
+            # print(mu)
+            # print(poly)
 
         return Lx[-1]
 
     def _chien_search(self, poly):
-        err_pos = []
+        root    = []
         for i in range(self._gf._order):
-            a_inv = self._gf.inv(i)[ID_POWER]         # alpha^-i (power index)
-            if poly(a_inv) == GFE0:               # root of the locator polynomial
-                err_pos.append(i)
-        if len(err_pos) != poly._degree:
-            print(f"Warning: {len(err_pos)} roots found, expected {poly._degree} (uncorrectable)")
-        # chien returns only roots
-        root    = [self._gf.inv(ek)[ID_POWER] for ek in err_pos]
+            if poly(i) == GFE0:
+                root.append(i)
+        if len(root) != poly._degree:
+            print(f"Warning: {len(root)} roots found, expected {poly._degree} (uncorrectable)")
         return root
 
     def _get_erasure_locator(self, eras_pos):
-        # we need the inverse of each position as roots
-        eras_roots  = self._get_inv_array(eras_pos)
-        Gx          = GaloisPoly(self._gf, [GFE1])
-        Gx          = Gx.poly_from_roots(eras_roots)
+        Gx = self.do_unpack(-1, 0)
+        # not empty list evaluates to True
+        if eras_pos:
+            # we need the inverse of each position as roots
+            eras_roots  = self._get_inv_array(eras_pos)
+            Gx          = Gx.poly_from_roots(eras_roots)
         return Gx
 
     def _get_inv_array(self, elements):
         return [self._gf.inv(e)[ID_POWER] for e in elements]
 
-    def _get_neg_array(self, elements):
-        return [self._gf.negate(e) for e in elements]
-
-    def _get_error_mask(self, Zx, Fx, fx_root):
+    def _get_error_mask(self, Zx, Fx, fx_root, qr_standar):
         Fxp = Fx.formal_derivative()
 
-        print("Psi deriv:")
-        print(Fxp, fx_root)
+        # print("Psi deriv:")
+        # print(Fxp, fx_root)
 
         ek = []
         for rk in fx_root:
+            if (qr_standar):
+                # rk = X_k -> X_k^(lo)
+                exp = -self._code_lo 
+            else:
+                # rk = X_k^(-1) -> X_k^(lo-1)
+                exp =  self._code_lo -1
             # position^(1-lo) is equal to root^(lo-1), because position == root^(-1)
-            num = self._gf.mul(Zx(rk), self._gf.pow(rk, self._code_lo-1)[ID_POWER])[ID_POWER]
+            num = self._gf.mul(Zx(rk), self._gf.pow(rk, exp)[ID_POWER])[ID_POWER]
             den = Fxp(rk)
             ek.append((self._gf.div(num, den)[ID_POWER]))
-            # ek.append((self._gf.div(num, den)[ID_POWER], self._gf.inv(rk)[ID_POWER]))
         return ek
 
-    def _error_correction(self, r, error_mask, error_pos):
+    def _get_error_poly(self, error_mask, error_pos):
         ex  = GaloisPoly(self._gf, [GFE0])
         for ek, k in zip(error_mask, error_pos):
             ex  = ex + (self.do_unpack(-1, k) * ek)
-        print(ex)
-        return r + ex
+        return ex
     
     def decode(self, r, eras_pos, qr_standar=True):
         # Mapping References:
@@ -122,80 +122,105 @@ class ReedSolomonDecoder:
         # Lx: sigma(x)              Error Locator
         # Gx: Γ(x)                  Erasure Locator
         # Zx: Z0(x) = Tx*sigma(x)   Modified Evaluator 
-        # Fx: Ψ(x)  = sigma(x)*Γ(x) Modified Locator (Psi) 
+        # Fx: Ψ(x)  = sigma(x)*Γ(x) Modified Locator (Psi)
         
-        # get syndromes and erasure locator if any
-        syn = self._get_syndromes(r)
-        if eras_pos == []:
-            Gx  = self.do_unpack(-1, 0)
+        # init flags as if no error received
+        corrected       = False
+        uncorrectable   = False
+
+        # if all syndromes zero no correction needed, else start correction
+        syn         = self._get_syndromes(r)
+        syn_zero    = all(si == GFE0 for si in syn)
+        if syn_zero:
+            ex  = GaloisPoly(self._gf, [GFE0])
+            r   = r
         else:
+            # get syndromes poly and modified syndromes poly
+            Sx  = GaloisPoly(self._gf, syn[::-1])
             Gx  = self._get_erasure_locator(eras_pos)
+            Tx  = Gx * Sx
+            Tx  = Tx.get_modulo_xm(2*self._code_t)
 
-        # get syndromes poly and modified syndromes poly
-        Sx  = GaloisPoly(self._gf, syn[::-1])
-        Tx  = Gx * Sx
-        Tx  = Tx.get_modulo_xm(2*self._code_t)
+            # discard the first rho (= #erasures) terms and shift powers: T_rho -> x^0, T_rho+1 -> x^1, ...
+            n_eras      = Gx._degree
+            Tx_shift    = Tx.get_div_xm(n_eras)
+            # coeff list in ascending order, zero-padded to 2t - rho (leading zeros are trimmed by GaloisPoly)
+            syn_shift   = [] if Tx_shift._zero_poly else Tx_shift._coeff[::-1]
+            syn_shift   = syn_shift + [GFE0] * (2*self._code_t - n_eras - len(syn_shift))
 
-        # discard the first rho (= #erasures) terms and shift powers: T_rho -> x^0, T_rho+1 -> x^1, ...
-        n_eras      = Gx._degree
-        Tx_shift    = Tx.get_div_xm(n_eras)
-        # coeff list in ascending order, zero-padded to 2t - rho (leading zeros are trimmed by GaloisPoly)
-        syn_shift   = [] if Tx_shift._zero_poly else Tx_shift._coeff[::-1]
-        syn_shift   = syn_shift + [GFE0] * (2*self._code_t - n_eras - len(syn_shift))
+            # get error locator, roots of error locator and roots of erasure locator
+            Lx = self._get_locator_poly(syn_shift, n_eras)
 
-        # get error locator, roots of error locator and roots of erasure locator
-        Lx  = self._get_locator_poly(syn_shift, n_eras)
+            # standard uses the reciprocal approach (direct error position), we use reciprocals for all poly used in forney
+            if qr_standar:
+                Lx  = Lx.get_reciprocal()
+                Gx  = Gx.get_reciprocal()
+                Sx  = Sx.get_reciprocal()
 
-        # standard uses the reciprocal approach for all poly used in forney(direct error position)
-        if qr_standar:
-            Lx  = Lx.get_reciprocal()
-            Gx  = Gx.get_reciprocal()
-            Sx  = Sx.get_reciprocal()
+            loc_root    = self._chien_search(Lx)
+            eras_root   = self._chien_search(Gx)
 
-        loc_root    = self._chien_search(Lx)
-        eras_root   = self._chien_search(Gx)
+            # cota 2*nu + epsilon <= 2*t and number of error locator roots == locator degree must hold, else uncorrectable
+            cota_ok = 2*Lx._degree + Gx._degree <= 2*self._code_t
+            root_ok = len(loc_root) == Lx._degree
+            if (not cota_ok) or (not root_ok):
+                uncorrectable   = True
+                ex              = GaloisPoly(self._gf, [GFE0])
+                r               = r
+            else:
+                # get roots of modified locator (forney evaluation) and error positions
+                fx_root = loc_root + eras_root
+                if qr_standar:
+                    error_pos   = fx_root
+                else:
+                    error_pos   = self._get_inv_array(fx_root)
 
-        # get modified evaluator and modified locator poly
-        Fx  = Lx * Gx
-        Zx  = Sx * Fx
-        # if using reciprocal take the upper terms of the evaluator, else the lower terms
-        if qr_standar:
-            Zx  = Zx.get_div_xm(2*self._code_t)
-            Zx  = Zx * self.do_unpack(-1, 1)
-        else:
-            Zx  = Zx.get_modulo_xm(2*self._code_t)
+                # if error or erasure position outside codeword then uncorrectable, else start forney
+                if any(p >= self._code_n for p in error_pos):
+                    uncorrectable   = True
+                    ex              = GaloisPoly(self._gf, [GFE0])
+                    r               = r
+                else:
+                    # get modified evaluator and modified locator poly
+                    Fx  = Lx * Gx
+                    Zx  = Sx * Fx
+                    # if using reciprocal take the upper terms of the evaluator, else the lower terms
+                    if qr_standar:
+                        Zx  = Zx.get_div_xm(2*self._code_t)
+                    else:
+                        Zx  = Zx.get_modulo_xm(2*self._code_t)
 
-        print()
-        print("Localizador de errores:")
-        print(Lx, loc_root)
-        print("Localizador de borrados:")
-        print(Gx, eras_root)
-        print("Sindrome:")
-        print(Sx)
-        print("Sindrome modificado:")
-        print(Tx)
-        print("Evaluador modificado:") 
-        print(Zx)
-        print("Localizador modificado (Psi):")
-        print(Fx)
-        print()
 
-        # ! CONCEPT: forney will work normaly wenever we evaluate at roots of the original denominator poly (either locator or combined locator)
-        fx_root = loc_root + eras_root
-        assert(all(fx == GFE0 for fx in [Fx(x) for x in fx_root]))
-        ek      = self._get_error_mask(Zx, Fx, fx_root)
+                    # ! CONCEPT: forney will work normaly wenever we evaluate at roots of the original denominator poly (either locator or combined locator)
+                    assert(all(fx == GFE0 for fx in [Fx(x) for x in fx_root]))
+                    ek = self._get_error_mask(Zx, Fx, fx_root, qr_standar)
 
-        # if using reciprocals roots are the positions already, also error mask must be bitwise negated
-        if qr_standar:
-            error_pos   = fx_root
-            error_mask  = ek
-            # error_mask  = self._get_neg_array(ek)
-        else:
-            error_pos   = self._get_inv_array(fx_root)
-            error_mask  = ek
+                    # get error poly, perform error correction
+                    corrected       = True
+                    ex              = self._get_error_poly(ek, error_pos)
+                    r               = r + ex
 
-        print(error_mask, error_pos)
+                    # after decoding all syndromes must be zero
+                    syn_zero = all(si == GFE0 for si in self._get_syndromes(r))
+                    assert(syn_zero)
 
-        # get error poly and perform error correction
-        r   = self._error_correction(r, error_mask, error_pos)
-        return r
+                    # print()
+                    # print("Error Locator:")
+                    # print(Lx, loc_root)
+                    # print("Erasures Locator:")
+                    # print(Gx, eras_root)
+                    # print("Syndrome:")
+                    # print(Sx)
+                    # print("Modified Syndrome:")
+                    # print(Tx)
+                    # print("Modified Evaluator:") 
+                    # print(Zx)
+                    # print("Modified Locator (Psi):")
+                    # print(Fx)
+                    # print("Error Poly:")
+                    # print(ex)
+                    # print()
+
+        # get final message
+        u = r.get_div_xm(self._code_n - self._code_k)
+        return r, u, ex, corrected, uncorrectable
