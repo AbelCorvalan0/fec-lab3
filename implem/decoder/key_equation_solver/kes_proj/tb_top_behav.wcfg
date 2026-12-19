@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config>
+   <wave_state>
+   </wave_state>
+   <db_ref_list>
+      <db_ref path="tb_top_behav.wdb" id="1">
+         <top_modules>
+            <top_module name="dpic_pkg" />
+            <top_module name="glbl" />
+            <top_module name="std" />
+            <top_module name="tb_pkg" />
+            <top_module name="tb_top" />
+            <top_module name="uvm_pkg" />
+         </top_modules>
+      </db_ref>
+   </db_ref_list>
+   <zoom_setting>
+      <ZoomStartTime time="0.000 ns"></ZoomStartTime>
+      <ZoomEndTime time="490.000 ns"></ZoomEndTime>
+      <Cursor1Time time="370.000 ns"></Cursor1Time>
+   </zoom_setting>
+   <column_width_setting>
+      <NameColumnWidth column_width="307"></NameColumnWidth>
+      <ValueColumnWidth column_width="101"></ValueColumnWidth>
+   </column_width_setting>
+   <WVObjectSize size="7" />
+   <wvobject type="logic" fp_name="/tb_top/vif/i_clock">
+      <obj_property name="ElementShortName">i_clock</obj_property>
+      <obj_property name="ObjectShortName">i_clock</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/tb_top/vif/i_reset">
+      <obj_property name="ElementShortName">i_reset</obj_property>
+      <obj_property name="ObjectShortName">i_reset</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/tb_top/vif/i_valid">
+      <obj_property name="ElementShortName">i_valid</obj_property>
+      <obj_property name="ObjectShortName">i_valid</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/tb_top/vif/i_syn">
+      <obj_property name="ElementShortName">i_syn[127:0]</obj_property>
+      <obj_property name="ObjectShortName">i_syn[127:0]</obj_property>
+   </wvobject>
+   <wvobject type="logic" fp_name="/tb_top/vif/o_valid">
+      <obj_property name="ElementShortName">o_valid</obj_property>
+      <obj_property name="ObjectShortName">o_valid</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/tb_top/vif/o_lambda">
+      <obj_property name="ElementShortName">o_lambda[71:0]</obj_property>
+      <obj_property name="ObjectShortName">o_lambda[71:0]</obj_property>
+   </wvobject>
+   <wvobject type="array" fp_name="/tb_top/vif/o_omega">
+      <obj_property name="ElementShortName">o_omega[63:0]</obj_property>
+      <obj_property name="ObjectShortName">o_omega[63:0]</obj_property>
+   </wvobject>
+</wave_config>
