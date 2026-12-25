@@ -6,8 +6,8 @@ import random
 
 class TestReedSolomon:
 
-    def __init__(self, gf, encoder, decoder):
-        self._n        = 44
+    def __init__(self, gf, encoder, decoder, n = 44):
+        self._n        = n
         self._gf       = gf
         self._encoder  = encoder
         self._decoder  = decoder
@@ -25,18 +25,18 @@ class TestReedSolomon:
         )
         return decoded_word, received_word_with_errors
 
-    def _introduce_errors(self, codeword, errors, n= 44):
-        e = [GFE0] * n
+    def _introduce_errors(self, codeword, errors):
+        e = [GFE0] * self._n
         for pos, val in errors.items():
             e[pos] = self._gf._get_power(val)
         error_poly = GaloisPoly(self._gf, e[::-1])
         return codeword + error_poly
 
-    def _random_errors(self, n_errors, n=44, seed=None):
+    def _random_errors(self, n_errors, seed=None):
         # seed = None: different errors on each call
         # seed = int : always the same errors for the same seed and n_errors
         rng       = random.Random(seed)
-        positions = rng.sample(range(n), n_errors)
+        positions = rng.sample(range(self._n), n_errors)
         return {p: rng.randint(1, 255) for p in positions}
 
     def _get_codeword_with_errors(self, codeword, n_errors, seed= 0):

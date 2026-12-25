@@ -36,34 +36,38 @@ class ReedSolomonDecoder:
     def _get_locator_poly(self, syn, erasures):
         Lx  = []
         dmu = []
+        l   = [0] # register length in each step
 
         # step0 initialization: locator == 1, rho == -1
         Lx.append(self.do_unpack(-1, 0))
         rho = -1
         for mu in range(0, 2*self._code_t - erasures):
-            disc = self._get_discrepancy(mu, syn, Lx[-1])
+            disc  = self._get_discrepancy(mu, syn, Lx[-1])
+            poly  = Lx[-1]
+            l_new = l [-1]
 
             # if dicrepancy zero (maybe S0 == 0), locator nor parameters change
-            if disc == GFE0:
-                poly = Lx[-1]
-            else:
-                # before first adjust, rho uses disc == locator == 1
+            if disc != GFE0:
                 if rho == -1:
-                    d_rho   = GFE1
-                    L_rho   = self.do_unpack(-1, 0)
+                    d_rho = GFE1
+                    L_rho = self.do_unpack(-1, 0)
+                    l_rho = 0
                 else:
-                    d_rho   = dmu[rho]
-                    L_rho   = Lx[rho]
-                xm      = self.do_unpack(-1, mu-rho)
-                xm      = xm * self._gf.div(disc, d_rho)[ID_POWER]
-                poly    = Lx[-1] + (xm * L_rho)
+                    d_rho = dmu[rho]
+                    L_rho = Lx [rho]
+                    l_rho = l  [rho]
 
-                # approach: rho changes when the degree increases, this garantices non-zero discrepancy
-                if poly._degree > Lx[-1]._degree:
+                xm   = self.do_unpack(-1, mu - rho) * self._gf.div(disc, d_rho)[ID_POWER]
+                poly  = Lx[-1] + (xm * L_rho)
+                l_new = max(l[-1], mu - rho + l_rho)
+
+                # rho changes only when raise the length (not the grade)
+                if l_new > l[-1]:
                     rho = mu
 
             dmu.append(disc)
             Lx.append(poly)
+            l.append(l_new)
             # print(mu)
             # print(poly)
 
